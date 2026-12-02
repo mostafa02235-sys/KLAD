@@ -3,6 +3,25 @@
 <h1 align="center">KLAD</h1>
 <p align="center"><b>A creative digital notebook for Android</b><br>notes · handwriting · journals · sketchbooks · real books</p>
 
+<p align="center">
+  <a href="https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.0.0.apk"><b>⬇️ Download KLAD for Android (APK, 9 MB)</b></a><br>
+  <a href="https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.0.0.apk"><b>⬇️ تحميل تطبيق KLAD لأندرويد</b></a>
+</p>
+
+---
+
+## Download / التحميل
+
+**[KLAD-1.0.0.apk](https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.0.0.apk)**: Android 7.0+, works offline.
+
+1. Open the file on your Android phone. / افتح الملف على هاتف أندرويد.
+2. If asked, allow installing from this source ("unknown apps"). / إذا ظهرت رسالة «مصادر غير معروفة» اسمح بالتثبيت.
+3. Tap **Install**. / اضغط **تثبيت**.
+
+SHA-256: `2ae8b36e7553d918b00c0ca2afa1f6c84c7c360618b4af396bfc3ea69770d10b`
+
+The APK is signed with a development key: it installs normally but is not published on Google Play. / التطبيق موقّع بمفتاح تطوير: يُثبَّت بشكل عادي لكنه غير منشور على Google Play.
+
 ---
 
 KLAD combines two experiences:

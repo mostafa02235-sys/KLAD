@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KLAD</string>
+    <string name="title_activity_main">KLAD</string>
+    <string name="package_name">app.klad.notebook</string>
+    <string name="custom_url_scheme">app.klad.notebook</string>
+</resources>

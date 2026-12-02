@@ -1,0 +1,124 @@
+name: Android build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Typecheck & tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npx playwright test --trace off
+
+  apk:
+    name: Build release APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KLAD_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app and sync into Android
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Prepare release keystore (optional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KLAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/klad-release.jks"
+            echo "KLAD_KEYSTORE_PATH=$RUNNER_TEMP/klad-release.jks" >> "$GITHUB_ENV"
+            echo "Signing with the release keystore from repository secrets."
+          else
+            echo "::notice::No KLAD_KEYSTORE_BASE64 secret — the release APK is signed with the CI debug key (installable, but not suitable for Play Store)."
+          fi
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          KLAD_KEYSTORE_PASSWORD: ${{ secrets.KLAD_KEYSTORE_PASSWORD }}
+          KLAD_KEY_ALIAS: ${{ secrets.KLAD_KEY_ALIAS }}
+          KLAD_KEY_PASSWORD: ${{ secrets.KLAD_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Run Android unit tests
+        working-directory: android
+        run: ./gradlew testReleaseUnitTest --no-daemon
+
+      - name: Verify APK
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "APK was not produced"; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package|application-label:|sdkVersion|targetSdkVersion|launchable-activity"
+          "$BT/aapt2" dump badging "$APK" | grep -q "package: name='app.klad.notebook'"
+          mkdir -p dist-apk
+          cp "$APK" "dist-apk/KLAD-1.0.${KLAD_VERSION_CODE}.apk"
+          ls -la dist-apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KLAD-android-apk
+          path: dist-apk/*.apk
+          if-no-files-found: error
+          retention-days: 30

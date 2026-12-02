@@ -1,0 +1,12 @@
+!android/app/src/**
+*.jks
+*.keystore
+*.log
+.DS_Store
+.env
+coverage/
+dist/
+node_modules/
+playwright-report/
+test-results/
+*.tsbuildinfo

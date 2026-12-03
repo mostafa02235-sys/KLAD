@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Hash, ListTree, PenLine, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Hash, ListTree, Palette, PenLine, X } from 'lucide-react';
 import { useChapters, useNotebook, usePages } from '../db/hooks';
 import { markOpened } from '../db/repo';
 import { PageView, pageLayout } from '../components/PageView';
 import { PaperLayers } from '../components/Paper';
 import { CoverArt } from '../components/CoverArt';
+import { BookBack, Book3D } from '../components/BookCover';
 import { ChaptersSheet } from '../components/ChaptersSheet';
 import { promptDialog } from '../components/ui';
 import { fontCss } from '../design/library';
@@ -27,11 +28,12 @@ function useViewport() {
 
 function heads(pages: Page[], chapters: Chapter[]) {
   const titles = new Map(chapters.map((c) => [c.id, c.title]));
+  const numbers = new Map(chapters.map((c, i) => [c.id, i + 1]));
   const seen = new Set<string>();
   return pages.map((p) => {
     const start = !!p.chapterId && !seen.has(p.chapterId);
     if (p.chapterId) seen.add(p.chapterId);
-    return { head: p.chapterId ? titles.get(p.chapterId) : undefined, start };
+    return { head: p.chapterId ? titles.get(p.chapterId) : undefined, start, number: p.chapterId ? numbers.get(p.chapterId) : undefined };
   });
 }
 
@@ -45,6 +47,7 @@ export function BookReader() {
   const vp = useViewport();
   const startPage = params.get('page');
   const [phase, setPhase] = useState<'closed' | 'opening' | 'open'>(startPage ? 'open' : 'closed');
+  const [face, setFace] = useState<'front' | 'back' | '3d'>('front');
   const [cur, setCur] = useState(startPage ? Number(startPage) || 0 : 0);
   const [flip, setFlip] = useState<Flip>(null);
   const [chromeOn, setChromeOn] = useState(true);
@@ -87,7 +90,7 @@ export function BookReader() {
     return (
       <div className="reader-page" key={key} style={{ width: pw, height: ph }}>
         <div style={inner}>
-          <PageView notebook={nb} page={pages[idx]} pageNumber={idx + 1} runningHead={info[idx]?.head} chapterStart={info[idx]?.start} />
+          <PageView notebook={nb} page={pages[idx]} pageNumber={idx + 1} runningHead={info[idx]?.head} chapterStart={info[idx]?.start} chapterNumber={info[idx]?.number} side={spread ? (idx % 2 === 0 ? 'right' : 'left') : 'right'} />
         </div>
       </div>
     );
@@ -192,7 +195,14 @@ export function BookReader() {
 
   /* ---------- closed cover ---------- */
   if (phase !== 'open') {
-    const coverW = Math.min(vp.w * 0.62, 300, (vp.h - 260) / 1.36);
+    const coverW = Math.min(vp.w * 0.62, 300, (vp.h - 300) / 1.42);
+    const open = () => {
+      if (phase !== 'closed') return;
+      tap('medium');
+      setFace('front');
+      setPhase('opening');
+      setTimeout(() => setPhase('open'), 950);
+    };
     return (
       <div className="reader reader-closed" data-testid="reader-cover">
         <div className="reader-top">
@@ -200,27 +210,35 @@ export function BookReader() {
             <ArrowLeft size={20} />
           </button>
           <div className="spacer" />
+          <button className="icon-btn" onClick={() => nav(`/design-book/${nb.id}`)} aria-label={t('Book design')} data-testid="reader-design">
+            <Palette size={19} />
+          </button>
           <button className="icon-btn" onClick={() => nav(`/edit/${nb.id}`)} aria-label={t('Write & edit')}>
             <PenLine size={19} />
           </button>
         </div>
         <div className="reader-cover-wrap">
-          <button
-            className={`reader-cover ${phase === 'opening' ? 'opening' : ''}`}
-            onClick={() => {
-              if (phase !== 'closed') return;
-              tap('medium');
-              setPhase('opening');
-              setTimeout(() => setPhase('open'), 950);
-            }}
-            aria-label={t('Open book')}
-            style={{ width: coverW }}
-          >
-            <div className="reader-cover-inside" style={{ width: coverW, height: coverW * 1.36 }} />
-            <div className="reader-cover-front">
-              <CoverArt cover={nb.cover} title={nb.title} author={nb.author} kind="book" width={coverW} />
-            </div>
-          </button>
+          {face === 'front' || phase === 'opening' ? (
+            <button className={`reader-cover ${phase === 'opening' ? 'opening' : ''}`} onClick={open} aria-label={t('Open book')} style={{ width: coverW }}>
+              <div className="reader-cover-inside" style={{ width: coverW, height: coverW * 1.42 }} />
+              <div className="reader-cover-front">
+                <CoverArt cover={nb.cover} title={nb.title} author={nb.author} kind="book" width={coverW} />
+              </div>
+            </button>
+          ) : face === 'back' ? (
+            <BookBack cover={nb.cover} book={nb} width={coverW} />
+          ) : (
+            <Book3D cover={nb.cover} book={nb} width={coverW * 0.85} />
+          )}
+        </div>
+        <div className="reader-face-toggle">
+          <div className="segmented">
+            {(['front', 'back', '3d'] as const).map((f) => (
+              <button key={f} className={face === f ? 'on' : ''} onClick={() => setFace(f)} data-testid={`face-${f}`}>
+                {t({ front: 'Front', back: 'Back', '3d': '3D' }[f])}
+              </button>
+            ))}
+          </div>
         </div>
         <div className={`reader-info ${phase === 'opening' ? 'fade' : ''}`}>
           <h1 style={{ fontFamily: fontCss(nb.cover.font) }}>{nb.title}</h1>
@@ -232,11 +250,7 @@ export function BookReader() {
           <button
             className="btn btn-coral"
             style={{ marginTop: 16 }}
-            onClick={() => {
-              tap('medium');
-              setPhase('opening');
-              setTimeout(() => setPhase('open'), 950);
-            }}
+            onClick={open}
             data-testid="open-book"
           >
             <BookOpen size={20} /> {t('Open book')}
@@ -308,7 +322,7 @@ export function BookReader() {
           {flip && (
             <>
               <div className="flip-shadow" style={{ opacity: shade * 0.35, left: spread ? pw : 0, width: pw }} />
-              <div className="leaf" style={{ left: spread ? pw : 0, width: pw, height: ph, transform: `rotateY(${angle}deg)`, transition: flip.animate ? 'transform .55s cubic-bezier(.3,.7,.3,1)' : 'none' }} onTransitionEnd={onLeafEnd}>
+              <div className="leaf" style={{ ['--p' as string]: Math.abs(angle) / 180, left: spread ? pw : 0, width: pw, height: ph, transform: `rotateY(${angle}deg)`, transition: flip.animate ? 'transform .55s cubic-bezier(.3,.7,.3,1)' : 'none' }} onTransitionEnd={onLeafEnd}>
                 <div className="leaf-face front">
                   {renderPage(front, `f${front}`)}
                   <div className="leaf-shade" style={{ opacity: shade * 0.45 }} />
@@ -347,7 +361,18 @@ export function BookReader() {
         >
           <Hash size={13} /> {pageLabel} / {n}
         </button>
-        <button className="icon-btn" onClick={next} disabled={!canNext} aria-label={t('Next page')} data-testid="reader-next">
+        <button
+          className="icon-btn"
+          onClick={() => {
+            if (canNext) next();
+            else {
+              setFace('back');
+              setPhase('closed');
+            }
+          }}
+          aria-label={canNext ? t('Next page') : t('Close book')}
+          data-testid="reader-next"
+        >
           <ChevronRight size={22} />
         </button>
       </div>

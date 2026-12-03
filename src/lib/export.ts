@@ -58,11 +58,12 @@ async function rasterize(el: React.ReactElement, w: number, h: number, pixelRati
 
 function chapterInfo(pages: Page[], chapters: Chapter[]) {
   const titles = new Map(chapters.map((c) => [c.id, c.title]));
+  const numbers = new Map(chapters.map((c, i) => [c.id, i + 1]));
   const seen = new Set<ID>();
   return pages.map((p) => {
     const start = !!p.chapterId && !seen.has(p.chapterId);
     if (p.chapterId) seen.add(p.chapterId);
-    return { head: p.chapterId ? titles.get(p.chapterId) : undefined, start };
+    return { head: p.chapterId ? titles.get(p.chapterId) : undefined, start, number: p.chapterId ? numbers.get(p.chapterId) : undefined };
   });
 }
 
@@ -72,11 +73,11 @@ function stripBg(nb: Notebook, p: Page, include: boolean): { nb: Notebook; p: Pa
   return { nb: { ...nb, paper: plain(nb.paper) }, p: { ...p, paper: p.paper ? plain(p.paper) : null } };
 }
 
-export async function renderPageCanvas(nb: Notebook, page: Page, opts: { quality: number; includeBackground: boolean; pageNumber?: number; head?: string; chapterStart?: boolean }) {
+export async function renderPageCanvas(nb: Notebook, page: Page, opts: { quality: number; includeBackground: boolean; pageNumber?: number; head?: string; chapterStart?: boolean; chapterNumber?: number }) {
   await warmAssets(nb, [page]);
   const L = pageLayout(nb, page);
   const { nb: n2, p: p2 } = stripBg(nb, page, opts.includeBackground);
-  return rasterize(createElement(PageView, { notebook: n2, page: p2, pageNumber: opts.pageNumber, runningHead: opts.head, chapterStart: opts.chapterStart }), L.w, L.h, opts.quality);
+  return rasterize(createElement(PageView, { notebook: n2, page: p2, pageNumber: opts.pageNumber, runningHead: opts.head, chapterStart: opts.chapterStart, chapterNumber: opts.chapterNumber }), L.w, L.h, opts.quality);
 }
 
 export async function exportPdf(notebookId: ID, opts: ExportOptions): Promise<Blob> {
@@ -120,6 +121,7 @@ export async function exportPdf(notebookId: ID, opts: ExportOptions): Promise<Bl
         pageNumber: nb.kind === 'book' ? i + 1 : undefined,
         head: info[i]?.head,
         chapterStart: info[i]?.start,
+        chapterNumber: info[i]?.number,
       }),
     );
     // yield to keep the UI responsive on big notebooks

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, Circle, Eraser, Highlighter, ImagePlus, Lasso, Minus, PenTool, Redo2, Square, Triangle, Undo2, PaintBucket, Hand } from 'lucide-react';
+import { Smile, ArrowUpRight, Circle, Eraser, Highlighter, ImagePlus, Lasso, Minus, PenTool, Redo2, Square, Triangle, Undo2, PaintBucket, Hand } from 'lucide-react';
 import { PENS } from './ink';
 import type { ToolState } from './InkLayer';
 import { HIGHLIGHTS, SWATCHES } from '../design/library';
@@ -23,6 +23,7 @@ interface Props {
   onUndo: () => void;
   onRedo: () => void;
   onImage: () => void;
+  onSticker: () => void;
   penOnly: boolean;
   setPenOnly: (v: boolean) => void;
 }
@@ -36,7 +37,7 @@ function PenGlyph({ pen, color }: { pen: PenStyle; color: string }) {
   );
 }
 
-export function DrawToolbar({ tool, setTool, canUndo, canRedo, onUndo, onRedo, onImage, penOnly, setPenOnly }: Props) {
+export function DrawToolbar({ tool, setTool, canUndo, canRedo, onUndo, onRedo, onImage, onSticker, penOnly, setPenOnly }: Props) {
   const [lastPen, setLastPen] = useState<{ pen: PenStyle; color: string }>({ pen: tool.pen === 'highlighter' ? 'ballpoint' : tool.pen, color: tool.pen === 'highlighter' ? '#1D2140' : tool.color });
   const isHighlighter = tool.tool === 'pen' && tool.pen === 'highlighter';
   const isPen = tool.tool === 'pen' && !isHighlighter;
@@ -78,7 +79,7 @@ export function DrawToolbar({ tool, setTool, canUndo, canRedo, onUndo, onRedo, o
             </button>
           </div>
         )}
-        {tool.tool === 'select' && <div className="small muted" style={{ marginBottom: 8 }}>{t('Circle strokes to select them, or tap an image. Drag to move; use the corner to resize.')}</div>}
+        {tool.tool === 'select' && <div className="small muted" style={{ marginBottom: 8 }}>{t('Circle strokes to select them, or tap an image or sticker. Drag to move, use the corner to resize and the top handle to rotate.')}</div>}
         {tool.tool !== 'select' && (
           <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
             {tool.tool !== 'eraser' && (
@@ -133,6 +134,9 @@ export function DrawToolbar({ tool, setTool, canUndo, canRedo, onUndo, onRedo, o
         </button>
         <button className="tb" onClick={onImage} aria-label={t('Insert image')} data-testid="tool-image">
           <ImagePlus size={19} />
+        </button>
+        <button className="tb" onClick={onSticker} aria-label={t('Stickers')} data-testid="tool-sticker">
+          <Smile size={19} />
         </button>
         <span className="tb-sep" />
         <button className={`tb ${penOnly ? 'on' : ''}`} onClick={() => setPenOnly(!penOnly)} aria-label={t('Stylus only (fingers scroll)')} title={t('Stylus only (fingers scroll)')}>

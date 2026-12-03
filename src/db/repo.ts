@@ -65,6 +65,7 @@ export async function createNotebook(input: NewNotebookInput): Promise<Notebook>
     pageSize: input.pageSize ?? tpl.pageSize,
     font: input.font ?? themeDef?.font ?? tpl.font,
     theme,
+    category: kind === 'book' ? input.category : undefined,
     folderId: input.folderId ?? null,
     tags: input.tags ?? [],
     favorite: input.favorite ?? false,
@@ -345,8 +346,11 @@ export async function collectGarbageAssets(): Promise<number> {
   const used = new Set<ID>();
   await db.notebooks.each((n) => {
     if (n.cover.imageAssetId) used.add(n.cover.imageAssetId);
+    if (n.cover.photoAssetId) used.add(n.cover.photoAssetId);
     if (n.paper.background.assetId) used.add(n.paper.background.assetId);
   });
+  await db.notes.each((n) => [...n.html.matchAll(/data-asset-id="([^"]+)"/g)].forEach((m) => used.add(m[1])));
+  await db.stickers.each((s) => used.add(s.assetId));
   await db.pages.each((p) => {
     p.images.forEach((im) => used.add(im.assetId));
     if (p.paper?.background.assetId) used.add(p.paper.background.assetId);

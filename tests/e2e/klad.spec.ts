@@ -139,11 +139,15 @@ test('text overflowing a page flows onto the next page', async ({ page }) => {
 
 test('book creation, opening animation, page flipping and chapters', async ({ page }) => {
   await onboard(page);
+  // the old template link now opens the guided book wizard
   await page.goto('/#/create?template=storybook');
-  await page.getByTestId('theme-fantasy').click();
+  await expect(page.getByTestId('book-wizard')).toBeVisible();
+  await page.getByTestId('cat-fantasy').click();
+  await page.getByTestId('step-details').click();
   await page.getByTestId('title-input').fill('The Moon Key');
   await page.getByTestId('author-input').fill('A. Writer');
-  await page.getByTestId('create-submit').click();
+  await page.getByTestId('step-review').click();
+  await page.getByTestId('wizard-finish').click();
   await expect(page.getByTestId('editor')).toBeVisible();
   await page.getByTestId('rich-text').click();
   await page.keyboard.type('Once upon a time there was a key made of moonlight.');
@@ -174,7 +178,7 @@ test('book creation, opening animation, page flipping and chapters', async ({ pa
   await page.getByTestId('reader-chapters').click();
   await page.getByTestId('chapters-sheet').getByText('The Journey').click();
   await expect(page.getByTestId('reader-page-label')).toContainText('7 / 7');
-  await expect(page.locator('.running-head').first()).toContainText('The Journey');
+  await expect(page.getByTestId('book').getByTestId('chapter-head')).toContainText('The Journey');
 });
 
 test('background customization applies to the page', async ({ page }) => {

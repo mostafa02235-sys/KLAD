@@ -4,23 +4,41 @@
 <p align="center"><b>A creative digital notebook for Android</b><br>notes · handwriting · journals · sketchbooks · real books</p>
 
 <p align="center">
-  <a href="https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.0.0.apk"><b>⬇️ Download KLAD for Android (APK, 9 MB)</b></a><br>
-  <a href="https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.0.0.apk"><b>⬇️ تحميل تطبيق KLAD لأندرويد</b></a>
+  <a href="https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.1.0.apk"><b>⬇️ Download KLAD for Android (APK, 9 MB)</b></a><br>
+  <a href="https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.1.0.apk"><b>⬇️ تحميل تطبيق KLAD لأندرويد</b></a>
 </p>
 
 ---
 
 ## Download / التحميل
 
-**[KLAD-1.0.0.apk](https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.0.0.apk)**: Android 7.0+, works offline.
+**[KLAD-1.1.0.apk](https://github.com/mostafa02235-sys/KLAD/raw/claude/klad-notebook-app-9kmzxz/downloads/KLAD-1.1.0.apk)**: Android 7.0+, works offline.
 
 1. Open the file on your Android phone. / افتح الملف على هاتف أندرويد.
 2. If asked, allow installing from this source ("unknown apps"). / إذا ظهرت رسالة «مصادر غير معروفة» اسمح بالتثبيت.
 3. Tap **Install**. / اضغط **تثبيت**.
 
-SHA-256: `2ae8b36e7553d918b00c0ca2afa1f6c84c7c360618b4af396bfc3ea69770d10b`
+SHA-256: `7bc3e3198dbb5fcbbebbbb7821b359eaada679f1295691169a2ec2475e23807a`
 
 The APK is signed with a development key: it installs normally but is not published on Google Play. / التطبيق موقّع بمفتاح تطوير: يُثبَّت بشكل عادي لكنه غير منشور على Google Play.
+
+---
+
+## What's new in 1.1
+
+- **Normal Notes**: a clean, document-style editor, separate from the paper notebooks. It has rich text, checklists, images, stickers, tags, favorites, pinning, search and autosave, plus its own Home section and library.
+- **Create New chooser**: pick a *Normal Note* or a *Notebook*. Books and stickers are one tap away.
+- **Book design system**:
+  - 11 categories (Classic Literature, Modern Fiction, Fantasy, Mystery, Adventure, Romance, Minimalist, Vintage, Academic, Personal Journal, Children's Books) with 22 cover templates.
+  - A cover designer covering title, subtitle, author, fonts, 7 layouts, alignment, gradients, background image, cover picture, 13 illustrations, ornaments, borders, patterns, stickers, back-cover text, and spine style and color.
+  - A rotatable 3D front/spine/back preview.
+- **Guided book creation**, also used to edit a book later: category → template → cover → title & author → interior design → create.
+- **Book interiors**: 11 themes with designed chapter openings, left/right running heads, outer page numbers and paper texture. The reader adds front/back/3D cover views and a moving page-turn highlight, and closing at the end shows the back cover.
+- **KLAD Studio sticker maker**:
+  - Make stickers from photos (crop to square, rounded, circle, heart or star; on-device background removal with an erase/restore brush), drawings, text, labels, emoji, shapes or KLAD art.
+  - Add outline, shadow, glossy/sparkle/retro/holographic effects, captions and rotation.
+  - Save them to a personal library with packs.
+- **Stickers everywhere**: add them to notebooks, books, journals, sketchbooks and notes. On pages they can be moved, resized, rotated (with angle snapping) and layered (bring to front, send to back).
 
 ---
 

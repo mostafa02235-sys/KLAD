@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { BookOpen, Compass, Home, NotebookPen, Plus, User } from 'lucide-react';
 import { t } from '../i18n';
+import { openCreate } from './CreateSheet';
 import { tap } from '../lib/native';
 
 const ITEMS = [
@@ -26,14 +27,15 @@ export function BottomNav() {
   );
 }
 
-export function Fab({ to = '/create', label }: { to?: string; label?: string }) {
+export function Fab({ to, label, folder }: { to?: string; label?: string; folder?: string | null }) {
   const nav = useNavigate();
   return (
     <button
       className="fab"
       onClick={() => {
         tap('medium');
-        nav(to);
+        if (to) nav(to);
+        else openCreate(folder);
       }}
       data-testid="fab-create"
     >

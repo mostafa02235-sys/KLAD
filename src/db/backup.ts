@@ -10,16 +10,17 @@ interface BackupFile {
   chapters: unknown[];
   folders: unknown[];
   kv: unknown[];
+  notes?: unknown[];
+  stickers?: unknown[];
+  stickerCollections?: unknown[];
   assets: { id: string; mime: string; usage: Asset['usage']; createdAt: number; data: string }[];
 }
 
 export async function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(blob);
-  });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${blob.type || 'application/octet-stream'};base64,${btoa(bin)}`;
 }
 
 export function dataUrlToBlob(dataUrl: string): Blob {
@@ -42,6 +43,9 @@ export async function exportBackup(): Promise<Blob> {
     chapters: await db.chapters.toArray(),
     folders: await db.folders.toArray(),
     kv: (await db.kv.toArray()).filter((k) => k.key !== 'session'),
+    notes: await db.notes.toArray(),
+    stickers: await db.stickers.toArray(),
+    stickerCollections: await db.stickerCollections.toArray(),
     assets: await Promise.all(
       assets.map(async (a) => ({ id: a.id, mime: a.mime, usage: a.usage, createdAt: a.createdAt, data: await blobToDataUrl(a.blob) })),
     ),
@@ -53,7 +57,10 @@ export async function exportBackup(): Promise<Blob> {
 export async function importBackup(text: string): Promise<{ notebooks: number }> {
   const data = JSON.parse(text) as BackupFile;
   if (data?.app !== 'KLAD' || !Array.isArray(data.notebooks)) throw new Error('This file is not a KLAD backup.');
-  await db.transaction('rw', [db.notebooks, db.pages, db.chapters, db.folders, db.assets, db.kv], async () => {
+  await db.transaction('rw', [db.notebooks, db.pages, db.chapters, db.folders, db.assets, db.kv, db.notes, db.stickers, db.stickerCollections], async () => {
+    if (data.notes) await db.notes.bulkPut(data.notes as never[]);
+    if (data.stickers) await db.stickers.bulkPut(data.stickers as never[]);
+    if (data.stickerCollections) await db.stickerCollections.bulkPut(data.stickerCollections as never[]);
     await db.notebooks.bulkPut(data.notebooks as never[]);
     await db.pages.bulkPut(data.pages as never[]);
     await db.chapters.bulkPut(data.chapters as never[]);

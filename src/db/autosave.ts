@@ -5,19 +5,39 @@
  * so that it survives the WebView being killed mid-debounce, then (2)
  * committed to IndexedDB in an atomic transaction after a short debounce.
  * The WAL entry is cleared only after the DB commit succeeds; on startup
- * any leftover WAL entries newer than the stored page are replayed.
+ * any leftover WAL entries newer than the stored record are replayed.
+ *
+ * Two queues share one engine: notebook/book pages and normal notes.
  */
 import { db } from './db';
 import { savePage } from './repo';
-import type { ID, Page } from '../types';
+import { saveNote } from './notes';
+import type { ID, Note, Page } from '../types';
 
-type Patch = Partial<Pick<Page, 'html' | 'ink' | 'images' | 'paper' | 'bookmarked'>>;
+type PagePatch = Partial<Pick<Page, 'html' | 'ink' | 'images' | 'paper' | 'bookmarked'>>;
+type NotePatch = Partial<Pick<Note, 'title' | 'html' | 'tags' | 'favorite' | 'pinned' | 'color'>>;
 export type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 
-const WAL_PREFIX = 'klad:wal:';
-const DEBOUNCE = 500;
+interface Channel<P> {
+  prefix: string;
+  save: (id: ID, patch: P) => Promise<void>;
+  updatedAt: (id: ID) => Promise<number | undefined>;
+}
 
-const pending = new Map<ID, { patch: Patch; ts: number }>();
+const PAGE: Channel<PagePatch> = {
+  prefix: 'klad:wal:',
+  save: savePage,
+  updatedAt: async (id) => (await db.pages.get(id))?.updatedAt,
+};
+const NOTE: Channel<NotePatch> = {
+  prefix: 'klad:walnote:',
+  save: saveNote,
+  updatedAt: async (id) => (await db.notes.get(id))?.updatedAt,
+};
+
+const DEBOUNCE = 500;
+type Entry = { patch: Record<string, unknown>; ts: number };
+const pending = new Map<string, { ch: Channel<never>; id: ID; entry: Entry }>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let flushing: Promise<void> | null = null;
 let status: SaveStatus = 'idle';
@@ -34,33 +54,42 @@ export function onSaveStatus(fn: (s: SaveStatus) => void): () => void {
   return () => listeners.delete(fn);
 }
 
-function writeWAL(id: ID, entry: { patch: Patch; ts: number }) {
+function writeWAL(key: string, entry: Entry) {
   try {
-    localStorage.setItem(WAL_PREFIX + id, JSON.stringify(entry));
+    localStorage.setItem(key, JSON.stringify(entry));
   } catch {
     /* quota exceeded — the DB write below still happens */
   }
 }
 
-function clearWAL(id: ID, ts: number) {
+function clearWAL(key: string, ts: number) {
   try {
-    const raw = localStorage.getItem(WAL_PREFIX + id);
+    const raw = localStorage.getItem(key);
     if (!raw) return;
     const cur = JSON.parse(raw) as { ts: number };
-    if (cur.ts <= ts) localStorage.removeItem(WAL_PREFIX + id);
+    if (cur.ts <= ts) localStorage.removeItem(key);
   } catch {
-    localStorage.removeItem(WAL_PREFIX + id);
+    localStorage.removeItem(key);
   }
 }
 
-export function queueSave(pageId: ID, patch: Patch): void {
-  const prev = pending.get(pageId);
-  const entry = { patch: { ...(prev?.patch ?? {}), ...patch }, ts: Date.now() };
-  pending.set(pageId, entry);
-  writeWAL(pageId, entry);
+function enqueue<P>(ch: Channel<P>, id: ID, patch: P) {
+  const key = ch.prefix + id;
+  const prev = pending.get(key);
+  const entry: Entry = { patch: { ...(prev?.entry.patch ?? {}), ...(patch as Record<string, unknown>) }, ts: Date.now() };
+  pending.set(key, { ch: ch as unknown as Channel<never>, id, entry });
+  writeWAL(key, entry);
   setStatus('pending');
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => void flushSaves(), DEBOUNCE);
+}
+
+export function queueSave(pageId: ID, patch: PagePatch): void {
+  enqueue(PAGE, pageId, patch);
+}
+
+export function queueNoteSave(noteId: ID, patch: NotePatch): void {
+  enqueue(NOTE, noteId, patch);
 }
 
 export async function flushSaves(): Promise<void> {
@@ -78,15 +107,15 @@ export async function flushSaves(): Promise<void> {
   setStatus('saving');
   flushing = (async () => {
     let failed = false;
-    for (const [id, entry] of batch) {
+    for (const [key, item] of batch) {
       try {
-        await savePage(id, entry.patch);
-        clearWAL(id, entry.ts);
+        await item.ch.save(item.id, item.entry.patch as never);
+        clearWAL(key, item.entry.ts);
       } catch (e) {
         failed = true;
         console.error('[klad] save failed', e);
         // put it back so the next flush retries; WAL still holds it
-        if (!pending.has(id)) pending.set(id, entry);
+        if (!pending.has(key)) pending.set(key, item);
       }
     }
     setStatus(failed ? 'error' : pending.size ? 'pending' : 'saved');
@@ -109,15 +138,17 @@ export async function recoverWAL(): Promise<number> {
   const keys: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k?.startsWith(WAL_PREFIX)) keys.push(k);
+    if (k?.startsWith(PAGE.prefix) || k?.startsWith(NOTE.prefix)) keys.push(k);
   }
   for (const k of keys) {
-    const id = k.slice(WAL_PREFIX.length);
+    // NOTE prefix is longer and also starts with "klad:wal" — test it first
+    const ch: Channel<never> = (k.startsWith(NOTE.prefix) ? NOTE : PAGE) as unknown as Channel<never>;
+    const id = k.slice(ch.prefix.length);
     try {
-      const entry = JSON.parse(localStorage.getItem(k) ?? 'null') as { patch: Patch; ts: number } | null;
-      const page = await db.pages.get(id);
-      if (entry && page && entry.ts > page.updatedAt) {
-        await savePage(id, entry.patch);
+      const entry = JSON.parse(localStorage.getItem(k) ?? 'null') as Entry | null;
+      const updated = await ch.updatedAt(id);
+      if (entry && updated !== undefined && entry.ts > updated) {
+        await ch.save(id, entry.patch as never);
         recovered++;
       }
     } catch (e) {

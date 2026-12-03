@@ -1,0 +1,220 @@
+/* ================= KLAD Studio ================= */
+.studio-kicker {
+  letter-spacing: 0.16em;
+  color: var(--k-lavender);
+}
+.studio-hero {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+  padding: 20px 14px 20px 22px;
+  border-radius: 28px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 92% 12%, rgba(255, 255, 255, 0.22) 0 60px, transparent 61px),
+    linear-gradient(135deg, #8f7bff 0%, #b57bff 50%, #ff8fb1 100%);
+  box-shadow: 0 14px 30px rgba(143, 123, 255, 0.35);
+}
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 10px;
+}
+.sticker-grid.big {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 14px 12px;
+}
+.sticker-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.sticker-cell .ellipsis {
+  max-width: 100%;
+}
+.sticker-thumb {
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  background:
+    repeating-conic-gradient(var(--surface-3) 0% 25%, var(--surface) 0% 50%) 50% / 16px 16px;
+  box-shadow: var(--sh-1);
+  transition: transform 0.18s var(--spring);
+}
+.sticker-thumb:active {
+  transform: scale(0.92);
+}
+.sticker-thumb.on {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--k-coral);
+}
+.sticker-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.sticker-thumb.make {
+  background: var(--surface);
+  border: 2px dashed var(--line-2);
+  box-shadow: none;
+  color: var(--text-2);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+}
+.emoji-grid button {
+  font-size: 28px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--surface-3);
+}
+.emoji-grid button.on {
+  background: var(--k-coral-soft);
+  box-shadow: inset 0 0 0 2px var(--k-coral);
+}
+.wizard-steps {
+  display: flex;
+  gap: 6px;
+  margin: -6px 0 16px;
+}
+.ws-dot {
+  flex: 1;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--line-2);
+  transition: background 0.3s;
+}
+.ws-dot.on {
+  background: var(--k-coral);
+}
+.wizard-h {
+  font-size: 22px;
+  margin-bottom: 14px;
+}
+.source-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+@media (min-width: 560px) {
+  .source-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.source-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--sh-1);
+  text-align: start;
+  transition: transform 0.18s var(--spring);
+}
+.source-tile:active {
+  transform: scale(0.95);
+}
+.source-ico {
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+}
+.checker-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: 22px;
+  background:
+    repeating-conic-gradient(#eee9e0 0% 25%, #fbf8f3 0% 50%) 50% / 20px 20px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+:root[data-theme='dark'] .checker-stage {
+  background: repeating-conic-gradient(#2a2e52 0% 25%, #22264a 0% 50%) 50% / 20px 20px;
+}
+.checker-stage.brush {
+  touch-action: none;
+  cursor: crosshair;
+}
+.cropper {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.cropper img {
+  width: 100%;
+  display: block;
+  opacity: 0.55;
+}
+.crop-rect {
+  position: absolute;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 9999px rgba(29, 33, 64, 0.35);
+  cursor: move;
+  touch-action: none;
+}
+.crop-h {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--k-coral);
+  touch-action: none;
+}
+.crop-h.nw {
+  left: -13px;
+  top: -13px;
+}
+.crop-h.ne {
+  right: -13px;
+  top: -13px;
+}
+.crop-h.sw {
+  left: -13px;
+  bottom: -13px;
+}
+.crop-h.se {
+  right: -13px;
+  bottom: -13px;
+}
+.draw-pad {
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1;
+  display: block;
+  margin: 0 auto;
+  border-radius: 22px;
+  background:
+    repeating-conic-gradient(#eee9e0 0% 25%, #fbf8f3 0% 50%) 50% / 20px 20px;
+  touch-action: none;
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.sel-handle.rot {
+  fill: var(--k-lime);
+}

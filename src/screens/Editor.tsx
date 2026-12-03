@@ -7,14 +7,12 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  CloudCheck,
   Copy,
   Download,
   FileImage,
   Keyboard,
   LayoutGrid,
   ListTree,
-  Loader2,
   MoreHorizontal,
   Palette,
   PenLine,
@@ -22,16 +20,19 @@ import {
   Search,
   Share2,
   Trash2,
-  TriangleAlert,
   ZoomIn,
   ZoomOut,
   ImagePlus,
+  Smile,
 } from 'lucide-react';
 import { useChapters, useNotebook, usePages } from '../db/hooks';
 import { db } from '../db/db';
 import { addPage, blankPage, deletePage, duplicatePage, insertPageObject, markOpened, savePage, searchNotebook, updateNotebook, uid } from '../db/repo';
-import { flushSaves, onSaveStatus, queueSave, type SaveStatus } from '../db/autosave';
-import { pageLayout, ImageItem } from '../components/PageView';
+import { flushSaves, queueSave } from '../db/autosave';
+import { SaveBadge } from '../components/SaveBadge';
+import { pageLayout, ImageLayer, ChapterHead } from '../components/PageView';
+import { StickerPicker } from '../components/StickerPicker';
+import type { PickedSticker } from '../stickers/library';
 import { PaperLayers, PaperSwatch } from '../components/Paper';
 import { CoverArt } from '../components/CoverArt';
 import { RichText, type FlowBuffer, type OverflowResult } from '../editor/RichText';
@@ -59,17 +60,6 @@ interface Snapshot {
 
 const DEFAULT_TOOL: ToolState = { tool: 'pen', pen: 'ballpoint', color: '#1D2140', size: 3, shape: 'rect', fillShape: false };
 
-function SaveBadge() {
-  const [s, setS] = useState<SaveStatus>('idle');
-  useEffect(() => onSaveStatus(setS), []);
-  return (
-    <span className={`save-badge ${s}`} data-testid="save-status" data-status={s} aria-live="polite">
-      {s === 'saving' || s === 'pending' ? <Loader2 size={15} className="spin" /> : s === 'error' ? <TriangleAlert size={15} /> : <CloudCheck size={15} />}
-      <span>{s === 'saving' || s === 'pending' ? t('Saving…') : s === 'error' ? t('Retrying…') : t('Saved')}</span>
-    </span>
-  );
-}
-
 export function EditorScreen() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -91,7 +81,7 @@ export function EditorScreen() {
   const [deskW, setDeskW] = useState(360);
   const [undo, setUndo] = useState<Snapshot[]>([]);
   const [redo, setRedo] = useState<Snapshot[]>([]);
-  const [sheet, setSheet] = useState<null | 'menu' | 'paper' | 'chapters' | 'find' | 'export'>(null);
+  const [sheet, setSheet] = useState<null | 'menu' | 'paper' | 'chapters' | 'find' | 'export' | 'stickers'>(null);
   const [caret, setCaret] = useState<number | null>(null);
   const [selectImage, setSelectImage] = useState<string | null>(null);
   const [opening, setOpening] = useState(true);
@@ -165,7 +155,8 @@ export function EditorScreen() {
   }, [nb?.id]);
 
   const index = pages && page ? pages.findIndex((p) => p.id === page.id) : -1;
-  const L = nb ? pageLayout(nb, page) : null;
+  const isChapterStart = !!(nb?.kind === 'book' && page?.chapterId && pages?.find((p) => p.chapterId === page.chapterId)?.id === page.id);
+  const L = nb ? pageLayout(nb, page, { chapterStart: isChapterStart }) : null;
   const fit = L ? Math.min((deskW - 24) / L.w, 1.6) : 1;
   const scale = fit * zoom;
 
@@ -283,6 +274,20 @@ export function EditorScreen() {
     } finally {
       busy.stop();
     }
+  };
+
+  /** Drop a sticker in the middle of the visible page, ready to move/resize/rotate. */
+  const placeSticker = (st: PickedSticker) => {
+    if (!page || !L) return;
+    const w = Math.min(L.w * 0.32, 220);
+    const h = (w * st.h) / Math.max(1, st.w);
+    const im: PlacedImage = { id: uid(), type: 'image', kind: 'sticker', assetId: st.assetId, w, h, x: (L.w - w) / 2, y: Math.max(30, (L.h - h) / 2 - L.h * 0.1), rotation: 0 };
+    onInkBegin();
+    onInkChange(ink, [...images, im]);
+    setMode('draw');
+    setToolState((s) => ({ ...s, tool: 'select' }));
+    setSelectImage(im.id);
+    setSheet(null);
   };
 
   /* ---------- page actions ---------- */
@@ -428,9 +433,7 @@ export function EditorScreen() {
           <div className={`page-stage slide-${slide}`} key={page.id} style={{ width: L.w * scale, height: L.h * scale }}>
             <div className={`page editing ${L.themeClass} ${L.dark ? 'is-dark' : ''}`} style={{ width: L.w, height: L.h, transform: `scale(${scale})` }}>
               <PaperLayers paper={L.paper} w={L.w} h={L.h} />
-              {images.map((im) => (
-                <ImageItem key={im.id} img={im} />
-              ))}
+              <ImageLayer images={images} layer="under" />
               <RichText
                 key={`${page.id}:${rev}`}
                 flow={flow}
@@ -439,7 +442,7 @@ export function EditorScreen() {
                 placeholder={index === 0 ? t('Start writing…') : ''}
                 textBox={L.textBox}
                 textVars={L.textVars}
-                className={page.chapterId && pages.find((p) => p.chapterId === page.chapterId)?.id === page.id ? 'chapter-start' : ''}
+                className={isChapterStart ? 'chapter-start' : ''}
                 autoFlow={settings.autoFlow}
                 initialCaret={caret}
                 onChange={onHtml}
@@ -447,6 +450,7 @@ export function EditorScreen() {
                 onOverflow={onOverflow}
                 onFull={() => toast(t('This page is full — the last paragraph is too long to move. Add a new page to continue.'))}
               />
+              <ImageLayer images={images} layer="over" />
               <InkLayer
                 w={L.w}
                 h={L.h}
@@ -463,6 +467,7 @@ export function EditorScreen() {
               />
               {page.bookmarked && <div className="page-ribbon" aria-label={t('Bookmarked')} />}
               {nb.kind === 'book' && <div className="page-number">{index + 1}</div>}
+              {isChapterStart && <ChapterHead nb={nb} L={L} title={currentChapter?.title} number={chapters.findIndex((c) => c.id === page.chapterId) + 1} />}
             </div>
           </div>
         )}
@@ -479,6 +484,7 @@ export function EditorScreen() {
             onUndo={doUndo}
             onRedo={doRedo}
             onImage={insertImage}
+            onSticker={() => setSheet('stickers')}
             penOnly={settings.penOnly}
             setPenOnly={(v) => setSettings({ penOnly: v })}
           />
@@ -540,6 +546,9 @@ export function EditorScreen() {
           <button className="menu-item" onClick={() => void insertImage().then(() => setSheet(null))}>
             <ImagePlus size={20} /> {t('Insert image')}
           </button>
+          <button className="menu-item" onClick={() => setSheet('stickers')} data-testid="menu-stickers">
+            <Smile size={20} /> {t('Add sticker')}
+          </button>
           <button className="menu-item" onClick={() => setSheet('find')}>
             <Search size={20} /> {t('Find in notebook')}
           </button>
@@ -568,8 +577,8 @@ export function EditorScreen() {
           >
             <Download size={20} /> {nb.kind === 'book' ? t('Export book as PDF') : t('Export notebook as PDF')}
           </button>
-          <button className="menu-item" onClick={() => nav(`/customize/${nb.id}`)}>
-            <Palette size={20} /> {t('Customize notebook')}
+          <button className="menu-item" onClick={() => nav(nb.kind === 'book' ? `/design-book/${nb.id}` : `/customize/${nb.id}`)} data-testid="menu-customize">
+            <Palette size={20} /> {nb.kind === 'book' ? t('Book design') : t('Customize notebook')}
           </button>
           <button className="menu-item danger" onClick={removePage}>
             <Trash2 size={20} /> {t('Delete page')}
@@ -617,6 +626,7 @@ export function EditorScreen() {
         currentPage={page ?? undefined}
         onJump={(_, pid) => pid && setPageId(pid)}
       />
+      <StickerPicker open={sheet === 'stickers'} onClose={() => setSheet(null)} onPick={placeSticker} />
       {sheet === 'export' && <ExportSheet notebook={nb} onClose={() => setSheet(null)} />}
     </div>
   );

@@ -31,6 +31,16 @@ export function Discover() {
         <Mascot size={110} mood="love" float />
       </div>
 
+      <button className="studio-hero" style={{ marginTop: 16 }} onClick={() => nav('/studio')} data-testid="discover-studio">
+        <span className="grow">
+          <span className="hero-kicker">KLAD STUDIO</span>
+          <span className="qc-title" style={{ display: 'block' }}>
+            {t('Make your own stickers')}
+          </span>
+        </span>
+        <Mascot size={80} mood="wink" />
+      </button>
+
       <section className="section">
         <div className="section-head">
           <h2>{t('Templates')}</h2>
@@ -54,7 +64,7 @@ export function Discover() {
         </div>
         <div className="theme-list">
           {BOOK_THEMES.map((th) => (
-            <button key={th.id} className="theme-row" onClick={() => go(`template=storybook&theme=${th.id}`)}>
+            <button key={th.id} className="theme-row" onClick={() => nav('/create-book')}>
               <CoverArt cover={makeCover(0, th.cover)} title={t(th.name)} kind="book" width={70} />
               <div className="grow" style={{ minWidth: 0 }}>
                 <div className="bold" style={{ fontFamily: fontCss(th.headingFont), fontSize: 18 }}>

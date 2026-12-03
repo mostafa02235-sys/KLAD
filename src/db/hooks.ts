@@ -99,3 +99,50 @@ export function useStats() {
     };
   }, []);
 }
+
+/* ---------------- Normal notes ---------------- */
+export type NoteFilter = { favorites?: boolean; tag?: string; trashed?: boolean; archived?: boolean };
+
+export function useNotes(filter: NoteFilter = {}, sort: Settings['librarySort'] = 'edited') {
+  return useLiveQuery(async () => {
+    const all = await db.notes.toArray();
+    const list = all.filter((n) => {
+      if (filter.trashed) return n.trashedAt != null;
+      if (n.trashedAt != null) return false;
+      if (!!filter.archived !== n.archived) return false;
+      if (filter.favorites && !n.favorite) return false;
+      if (filter.tag && !n.tags.includes(filter.tag)) return false;
+      return true;
+    });
+    const key = (n: (typeof list)[number]) => (sort === 'created' ? n.createdAt : n.updatedAt);
+    list.sort((a, b) => (sort === 'title' ? (a.title || a.text).localeCompare(b.title || b.text) : key(b) - key(a)));
+    // pinned notes always first
+    return list.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  }, [JSON.stringify(filter), sort]);
+}
+
+export function useNote(id: ID | undefined) {
+  return useLiveQuery(() => (id ? db.notes.get(id) : undefined), [id]);
+}
+
+export function useNoteTags(): string[] {
+  return (
+    useLiveQuery(async () => {
+      const set = new Set<string>();
+      await db.notes.each((n) => n.trashedAt == null && n.tags.forEach((t) => set.add(t)));
+      return [...set].sort();
+    }, []) ?? []
+  );
+}
+
+/* ---------------- Stickers ---------------- */
+export function useStickers(collectionId?: ID | null | 'all') {
+  return useLiveQuery(async () => {
+    const all = await db.stickers.orderBy('createdAt').reverse().toArray();
+    return collectionId === undefined || collectionId === 'all' ? all : all.filter((s) => s.collectionId === collectionId);
+  }, [collectionId]);
+}
+
+export function useStickerCollections() {
+  return useLiveQuery(() => db.stickerCollections.orderBy('createdAt').toArray(), []);
+}

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Asset, Chapter, Folder, KV, Notebook, Page } from '../types';
+import type { Asset, Chapter, Folder, KV, Note, Notebook, Page, Sticker, StickerCollection } from '../types';
 
 export class KladDB extends Dexie {
   notebooks!: EntityTable<Notebook, 'id'>;
@@ -8,6 +8,9 @@ export class KladDB extends Dexie {
   folders!: EntityTable<Folder, 'id'>;
   assets!: EntityTable<Asset, 'id'>;
   kv!: EntityTable<KV, 'key'>;
+  notes!: EntityTable<Note, 'id'>;
+  stickers!: EntityTable<Sticker, 'id'>;
+  stickerCollections!: EntityTable<StickerCollection, 'id'>;
 
   constructor(name = 'klad') {
     super(name);
@@ -18,6 +21,12 @@ export class KladDB extends Dexie {
       folders: 'id, parentId',
       assets: 'id, usage',
       kv: 'key',
+    });
+    // v2: normal notes and the KLAD Studio sticker library (existing data is untouched)
+    this.version(2).stores({
+      notes: 'id, updatedAt, createdAt, favorite, pinned, trashedAt, *tags',
+      stickers: 'id, collectionId, createdAt',
+      stickerCollections: 'id, createdAt',
     });
   }
 }

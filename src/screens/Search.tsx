@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, FileText, Search as SearchIcon } from 'lucide-react';
 import { searchAll, type SearchHit } from '../db/repo';
+import { searchNotes } from '../db/notes';
+import { NoteCard } from '../components/NoteCard';
+import type { Note } from '../types';
 import { CoverArt } from '../components/CoverArt';
 import { EmptyState } from '../components/ui';
 import { openPath } from '../components/NotebookCard';
@@ -25,12 +28,17 @@ export function Search() {
   const tags = useAllTags();
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [noteHits, setNoteHits] = useState<Note[]>([]);
   useEffect(() => {
     if (!q.trim()) {
       setHits(null);
+      setNoteHits([]);
       return;
     }
-    const tm = setTimeout(() => void searchAll(q).then(setHits), 180);
+    const tm = setTimeout(() => {
+      void searchAll(q).then(setHits);
+      void searchNotes(q).then(setNoteHits);
+    }, 180);
     return () => clearTimeout(tm);
   }, [q]);
   const books = hits?.filter((h) => !h.page) ?? [];
@@ -60,7 +68,19 @@ export function Search() {
           </div>
         </>
       )}
-      {hits && hits.length === 0 && <EmptyState title={t('No results')} text={t('Try a different word.')} mood="sleepy" />}
+      {noteHits.length > 0 && (
+        <section className="section" style={{ marginTop: 12 }}>
+          <div className="section-head">
+            <h2>{t('Normal Notes')}</h2>
+          </div>
+          <div className="note-list" data-testid="search-notes">
+            {noteHits.map((n) => (
+              <NoteCard key={n.id} note={n} view="list" />
+            ))}
+          </div>
+        </section>
+      )}
+      {hits && hits.length === 0 && noteHits.length === 0 && <EmptyState title={t('No results')} text={t('Try a different word.')} mood="sleepy" />}
       {books.length > 0 && (
         <section className="section" style={{ marginTop: 12 }}>
           <div className="section-head">

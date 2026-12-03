@@ -18,8 +18,15 @@ import { Discover } from './screens/Discover';
 import { Profile } from './screens/Profile';
 import { SettingsScreen } from './screens/Settings';
 import { Search } from './screens/Search';
+import { NotesLibrary } from './screens/Notes';
+import { NoteEditor } from './screens/NoteEditor';
+import { Studio } from './screens/Studio';
+import { StickerMaker } from './screens/StickerMaker';
+import { BookWizard } from './screens/BookWizard';
+import { CreateSheet } from './components/CreateSheet';
 import { flushSaves, installLifecycleFlush, recoverWAL } from './db/autosave';
 import { purgeOldTrash } from './db/repo';
+import { purgeOldNotes } from './db/notes';
 import { requestPersistence } from './db/db';
 import { isNative } from './lib/native';
 import { toast } from './store/app';
@@ -79,9 +86,16 @@ function Shell() {
         <Route path="/pages/:id" element={<PagesOverview />} />
         <Route path="/book/:id" element={<BookReader />} />
         <Route path="/c/:key" element={<Collection />} />
+        <Route path="/notes" element={<NotesLibrary />} />
+        <Route path="/note/:id" element={<NoteEditor />} />
+        <Route path="/studio" element={<Studio />} />
+        <Route path="/studio/new" element={<StickerMaker />} />
+        <Route path="/create-book" element={<BookWizard />} />
+        <Route path="/design-book/:id" element={<BookWizard />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {showNav && settings.onboarded && <BottomNav />}
+      <CreateSheet />
     </div>
   );
 }
@@ -102,6 +116,7 @@ export default function App() {
       await load();
       void requestPersistence();
       void purgeOldTrash();
+      void purgeOldNotes();
       if (isNative()) {
         void SplashScreen.hide().catch(() => {});
       }

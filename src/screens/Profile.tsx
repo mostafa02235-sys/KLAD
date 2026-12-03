@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Archive, ChevronRight, Folder, LogIn, LogOut, Pencil, Settings2, Star, Trash2, UserPlus } from 'lucide-react';
+import { FileText, Sticker as StickerIcon, Archive, ChevronRight, Folder, LogIn, LogOut, Pencil, Settings2, Star, Trash2, UserPlus } from 'lucide-react';
 import { useApp, toast } from '../store/app';
 import { useStats } from '../db/hooks';
 import { Avatar, promptDialog } from '../components/ui';
@@ -69,6 +69,8 @@ export function Profile() {
 
       <div className="list" style={{ marginTop: 20 }}>
         {[
+          { to: '/notes', icon: FileText, label: 'Normal Notes', bg: 'var(--k-lime-soft)', c: 'var(--k-lime-deep)' },
+          { to: '/studio', icon: StickerIcon, label: 'KLAD Studio stickers', bg: 'var(--k-lavender-soft)', c: 'var(--k-lavender)' },
           { to: '/c/favorites', icon: Star, label: 'Favorites', bg: '#FFF1C9', c: '#E0A400' },
           { to: '/notebooks', icon: Folder, label: 'Folders', bg: 'var(--k-coral-soft)', c: 'var(--k-coral)' },
           { to: '/c/archived', icon: Archive, label: 'Archived', bg: 'var(--k-blue-soft)', c: 'var(--k-blue)' },

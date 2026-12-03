@@ -1,48 +1,52 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BookOpen, ChevronRight, Feather, Folder, Heart, NotebookPen, Palette, Search, Settings2, Sparkles, Star } from 'lucide-react';
+import { BookOpen, ChevronRight, Feather, FilePlus2, Folder, Heart, LayoutGrid, List, NotebookPen, Palette, Plus, Search, Settings2, Sparkles, Sticker as StickerIcon } from 'lucide-react';
 import { useApp } from '../store/app';
-import { useNotebooks, useRecentPages, useStats } from '../db/hooks';
-import { Avatar } from '../components/ui';
+import { useNotebooks, useNotes, useRecentPages, useStats } from '../db/hooks';
+import { Avatar, Segmented } from '../components/ui';
 import { Mascot } from '../components/Brand';
 import { NotebookCard, openPath } from '../components/NotebookCard';
 import { NotebookActions } from '../components/NotebookActions';
+import { NoteCard } from '../components/NoteCard';
+import { NoteActions } from './Notes';
 import { CoverArt } from '../components/CoverArt';
 import { PageView, ScaledPage, pageLayout } from '../components/PageView';
 import { Fab } from '../components/Nav';
+import { newNoteAndOpen, openCreate } from '../components/CreateSheet';
 import { greeting, timeAgo } from '../lib/format';
+import { noteTitle, notePreview } from '../db/notes';
 import { t } from '../i18n';
 import { tap } from '../lib/native';
-import type { Notebook } from '../types';
-
-const QUICK = [
-  { label: 'Notebook', template: 'lined', icon: NotebookPen, color: 'var(--k-blue)' },
-  { label: 'Book', template: 'storybook', icon: BookOpen, color: 'var(--k-coral)' },
-  { label: 'Journal', template: 'journal', icon: Feather, color: 'var(--k-pink)' },
-  { label: 'Sketch', template: 'sketchbook', icon: Palette, color: 'var(--k-lime-deep)' },
-];
+import type { Note, Notebook } from '../types';
 
 export function Home() {
   const nav = useNavigate();
   const profile = useApp((s) => s.profile);
+  const settings = useApp((s) => s.settings);
+  const setSettings = useApp((s) => s.setSettings);
   const recentOpened = useNotebooks({}, 'opened');
   const notebooks = useNotebooks({ kind: 'notebook' }, 'edited');
   const books = useNotebooks({ kind: 'book' }, 'edited');
   const favorites = useNotebooks({ favorites: true }, 'edited');
-  const recentPages = useRecentPages(6);
+  const notes = useNotes({}, 'edited');
+  const favNotes = useNotes({ favorites: true }, 'edited');
+  const recentPages = useRecentPages(8);
   const stats = useStats();
   const [menu, setMenu] = useState<Notebook | null>(null);
+  const [noteMenu, setNoteMenu] = useState<Note | null>(null);
   const last = recentOpened?.[0];
 
-  const categories = [
-    { key: 'notebooks', to: '/notebooks', label: 'Notebooks', n: stats?.notebooks ?? 0, color: '#8E7CFF', mood: 'happy' as const, cover: ['#FFFFFF', '#E6E0FF'] as [string, string] },
-    { key: 'books', to: '/books', label: 'Books', n: stats?.books ?? 0, color: '#4BC59B', mood: 'wow' as const, cover: ['#FFFFFF', '#D8F5EA'] as [string, string] },
-    { key: 'journals', to: '/c/journals', label: 'Journals', n: notebooks?.filter((x) => x.template === 'journal').length ?? 0, color: '#4C8DF0', mood: 'love' as const, cover: ['#FFFFFF', '#DCE8FF'] as [string, string] },
-    { key: 'sketch', to: '/c/sketchbooks', label: 'Sketchbooks', n: notebooks?.filter((x) => x.template === 'sketchbook').length ?? 0, color: '#F25E8F', mood: 'wink' as const, cover: ['#FFFFFF', '#FFE0EA'] as [string, string] },
-  ];
+  /** notes and notebook pages, newest first */
+  const activity = useMemo(() => {
+    const items: { key: string; ts: number; kind: 'note' | 'page'; note?: Note; page?: NonNullable<typeof recentPages>[number] }[] = [];
+    notes?.slice(0, 8).forEach((n) => items.push({ key: `n${n.id}`, ts: n.updatedAt, kind: 'note', note: n }));
+    recentPages?.forEach((p) => items.push({ key: `p${p.page.id}`, ts: p.page.updatedAt, kind: 'page', page: p }));
+    return items.sort((a, b) => b.ts - a.ts).slice(0, 10);
+  }, [notes, recentPages]);
 
   return (
     <div className="screen home" data-testid="home">
+      {/* 1 · greeting & profile */}
       <header className="home-head">
         <Link to="/profile" aria-label={t('Profile')}>
           <Avatar color={profile.avatarColor} mood={profile.avatarMood} size={48} name={profile.name} />
@@ -59,6 +63,7 @@ export function Home() {
         </Link>
       </header>
 
+      {/* 2 · search */}
       <button className="search home-search" onClick={() => nav('/search')} data-testid="home-search">
         <Search size={20} />
         <span className="input" style={{ display: 'flex', alignItems: 'center', color: 'var(--muted)' }}>
@@ -66,148 +71,209 @@ export function Home() {
         </span>
       </button>
 
-      {last ? (
-        <div className="hero-card" onClick={() => nav(openPath(last))} role="button" tabIndex={0} data-testid="continue-card">
-          <div className="hero-text">
-            <span className="hero-kicker">{t('Continue writing')}</span>
-            <h2 className="ellipsis-2">{last.title}</h2>
-            <div className="small" style={{ opacity: 0.85 }}>
-              {t('Edited {t}', { t: timeAgo(last.updatedAt) })} · {t('{n} pages', { n: last.pageCount })}
-            </div>
+      {/* 3 · quick create */}
+      <section className="quick-create">
+        <button
+          className="qc-main"
+          onClick={() => {
+            tap('medium');
+            openCreate();
+          }}
+          data-testid="quick-create"
+        >
+          <span className="qc-text">
+            <span className="hero-kicker">{t('Quick create')}</span>
+            <span className="qc-title">{t('What will you make today?')}</span>
             <span className="hero-btn">
-              {last.kind === 'book' ? t('Open book') : t('Open')} <ChevronRight size={18} />
+              <Plus size={16} strokeWidth={3} /> {t('Create new')}
             </span>
-          </div>
-          <div className="hero-cover">
-            <CoverArt cover={last.cover} title={last.title} author={last.author} kind={last.kind} width={104} style={{ transform: 'rotate(6deg)' }} />
+          </span>
+          <Mascot size={108} mood="wow" float />
+        </button>
+        <div className="qc-row">
+          <button className="qc-chip" onClick={() => newNoteAndOpen(nav)} data-testid="qc-note">
+            <span className="qc-ico" style={{ background: 'var(--k-lime)' }}>
+              <FilePlus2 size={19} color="#1D2140" />
+            </span>
+            {t('Note')}
+          </button>
+          <button className="qc-chip" onClick={() => nav('/create?template=lined')} data-testid="qc-notebook">
+            <span className="qc-ico" style={{ background: 'var(--k-blue)' }}>
+              <NotebookPen size={19} color="#fff" />
+            </span>
+            {t('Notebook')}
+          </button>
+          <button className="qc-chip" onClick={() => nav('/create-book')} data-testid="qc-book">
+            <span className="qc-ico" style={{ background: 'var(--k-coral)' }}>
+              <BookOpen size={19} color="#fff" />
+            </span>
+            {t('Book')}
+          </button>
+          <button className="qc-chip" onClick={() => nav('/studio')} data-testid="qc-studio">
+            <span className="qc-ico" style={{ background: 'var(--k-lavender)' }}>
+              <StickerIcon size={19} color="#fff" />
+            </span>
+            {t('Stickers')}
+          </button>
+        </div>
+        <div className="chips scroll" style={{ marginTop: 12 }}>
+          <button className="chip" onClick={() => nav('/c/journals')}>
+            <Feather size={14} /> {t('Journals')}
+          </button>
+          <button className="chip" onClick={() => nav('/c/sketchbooks')}>
+            <Palette size={14} /> {t('Sketchbooks')}
+          </button>
+          <button className="chip" onClick={() => nav('/notebooks')}>
+            <Folder size={14} /> {t('Folders')}
+          </button>
+          <button className="chip" onClick={() => nav('/c/favorites')}>
+            <Heart size={14} /> {t('Favorites')}
+          </button>
+        </div>
+      </section>
+
+      {/* 4 · normal notes */}
+      <section className="section home-notes" data-testid="home-notes">
+        <div className="section-head">
+          <h2 className="row" style={{ gap: 8 }}>
+            <span className="sec-dot" style={{ background: 'var(--k-lime)' }} />
+            {t('Normal Notes')}
+          </h2>
+          <div className="row" style={{ gap: 8 }}>
+            <Segmented
+              value={settings.libraryView}
+              onChange={(v) => setSettings({ libraryView: v })}
+              options={[
+                { id: 'grid', label: <LayoutGrid size={15} aria-label={t('Grid view')} /> },
+                { id: 'list', label: <List size={15} aria-label={t('List view')} /> },
+              ]}
+            />
+            <Link className="link" to="/notes" data-testid="notes-see-all">
+              {t('See all')}
+            </Link>
           </div>
         </div>
-      ) : (
-        recentOpened && (
-          <div className="hero-card hero-empty" onClick={() => nav('/create')} role="button">
-            <div className="hero-text">
-              <span className="hero-kicker">{t('Start here')}</span>
-              <h2>{t('Create your first notebook')}</h2>
-              <span className="hero-btn">
-                {t('Create')} <ChevronRight size={18} />
-              </span>
-            </div>
-            <div className="hero-cover">
-              <Mascot size={130} mood="wow" float />
-            </div>
-          </div>
-        )
-      )}
-
-      <div className="quick-row">
-        {QUICK.map(({ label, template, icon: Icon, color }) => (
-          <button
-            key={label}
-            className="quick-tile"
-            onClick={() => {
-              tap();
-              nav(`/create?template=${template}`);
-            }}
-          >
-            <span className="quick-ico" style={{ background: color }}>
-              <Icon size={22} color="#fff" strokeWidth={2.4} />
+        <div className={settings.libraryView === 'grid' ? 'note-grid' : 'note-list'}>
+          <button className={`note-card new-note ${settings.libraryView}`} onClick={() => newNoteAndOpen(nav)} data-testid="home-new-note">
+            <span className="new-note-plus">
+              <Plus size={22} strokeWidth={3} />
             </span>
-            <span>{t(label)}</span>
+            <span className="bold">{t('New note')}</span>
           </button>
-        ))}
-      </div>
+          {notes?.slice(0, settings.libraryView === 'grid' ? 5 : 4).map((n) => (
+            <NoteCard key={n.id} note={n} view={settings.libraryView} onMore={setNoteMenu} />
+          ))}
+        </div>
+      </section>
 
-      {recentOpened && recentOpened.length > 0 && (
+      {/* 5 · notebooks, 6 · books */}
+      <ShelfSection title={t('My Notebooks')} dot="var(--k-blue)" to="/notebooks" items={notebooks} onMore={setMenu} empty={t('No notebooks yet')} emptyTo="/create?template=lined" />
+      <ShelfSection title={t('My Books')} dot="var(--k-coral)" to="/books" items={books} onMore={setMenu} empty={t('Write your first book')} emptyTo="/create-book" />
+
+      {/* 7 · recent activity */}
+      {(last || activity.length > 0) && (
         <section className="section">
           <div className="section-head">
-            <h2>{t('Recently opened')}</h2>
+            <h2>{t('Recent activity')}</h2>
             <Link className="link" to="/c/recent">
               {t('See all')}
             </Link>
           </div>
+          {last && (
+            <div className="continue-row" onClick={() => nav(openPath(last))} role="button" tabIndex={0} data-testid="continue-card">
+              <CoverArt cover={last.cover} title={last.title} author={last.author} kind={last.kind} width={54} />
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="xs bold" style={{ color: 'var(--k-coral)', letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                  {t('Continue writing')}
+                </div>
+                <div className="bold ellipsis">{last.title}</div>
+                <div className="xs muted">
+                  {t('Edited {t}', { t: timeAgo(last.updatedAt) })} · {t('{n} pages', { n: last.pageCount })}
+                </div>
+              </div>
+              <ChevronRight size={20} className="muted" />
+            </div>
+          )}
+          <div className="h-scroll" style={{ marginTop: 12 }}>
+            {activity.map((a) =>
+              a.kind === 'note' && a.note ? (
+                <button key={a.key} className="activity-card note" onClick={() => nav(`/note/${a.note!.id}`)} style={{ ['--note-accent' as string]: a.note.color }}>
+                  <span className="activity-doc">
+                    <span className="bold small ellipsis-2">{noteTitle(a.note) || t('Untitled note')}</span>
+                    <span className="xs muted ellipsis-3">{notePreview(a.note, 80)}</span>
+                  </span>
+                  <span className="activity-info">
+                    <span className="xs bold">{t('Note')}</span>
+                    <span className="xs muted">{timeAgo(a.ts)}</span>
+                  </span>
+                </button>
+              ) : a.page ? (
+                <RecentPage key={a.key} item={a.page} onOpen={() => nav(`/edit/${a.page!.notebook.id}?page=${a.page!.page.id}`)} />
+              ) : null,
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 8 · favorites */}
+      {((favorites && favorites.length > 0) || (favNotes && favNotes.length > 0)) && (
+        <section className="section">
+          <div className="section-head">
+            <h2 className="row" style={{ gap: 8 }}>
+              <Heart size={18} color="var(--k-coral)" fill="var(--k-coral)" /> {t('Favorites')}
+            </h2>
+            <Link className="link" to="/c/favorites">
+              {t('See all')}
+            </Link>
+          </div>
           <div className="h-scroll">
-            {recentOpened.slice(0, 10).map((n) => (
-              <NotebookCard key={n.id} notebook={n} width={128} onMore={setMenu} />
+            {favNotes?.map((n) => (
+              <div key={n.id} style={{ width: 170 }}>
+                <NoteCard note={n} onMore={setNoteMenu} />
+              </div>
+            ))}
+            {favorites?.map((n) => (
+              <NotebookCard key={n.id} notebook={n} width={118} onMore={setMenu} />
             ))}
           </div>
         </section>
       )}
 
-      {recentPages && recentPages.length > 0 && (
-        <section className="section">
-          <div className="section-head">
-            <h2>{t('Recently edited')}</h2>
-          </div>
-          <div className="h-scroll">
-            {recentPages.map(({ page, notebook }) => {
-              const L = pageLayout(notebook, page);
-              return (
-                <button key={page.id} className="recent-page" onClick={() => nav(notebook.kind === 'book' ? `/edit/${notebook.id}?page=${page.id}` : `/edit/${notebook.id}?page=${page.id}`)}>
-                  <ScaledPage width={120} pageW={L.w} pageH={L.h}>
-                    <PageView notebook={notebook} page={page} />
-                  </ScaledPage>
-                  <div className="recent-page-info">
-                    <div className="bold ellipsis small">{notebook.title}</div>
-                    <div className="xs muted">
-                      {t('Page {n}', { n: page.order + 1 })} · {timeAgo(page.updatedAt)}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <section className="section">
-        <div className="section-head">
-          <h2>{t('Categories')}</h2>
-        </div>
-        <div className="cat-grid">
-          {categories.map((c) => (
-            <button key={c.key} className="cat-card" style={{ background: c.color }} onClick={() => nav(c.to)}>
-              <span className="cat-face">
-                <Mascot size={64} mood={c.mood} shadow={false} cover={c.cover} back="rgba(255,255,255,.5)" ribbon="#FFC93C" />
-              </span>
-              <span className="cat-label">{t(c.label)}</span>
-              <span className="cat-n">{c.n}</span>
-            </button>
-          ))}
-          <button className="cat-card wide" style={{ background: '#FFB938' }} onClick={() => nav('/c/favorites')}>
-            <Star size={26} color="#fff" fill="#fff" />
-            <span className="cat-label">{t('Favorites')}</span>
-            <span className="cat-n">{stats?.favorites ?? 0}</span>
-          </button>
-          <button className="cat-card wide" style={{ background: '#FF7A59' }} onClick={() => nav('/notebooks?view=folders')}>
-            <Folder size={26} color="#fff" fill="rgba(255,255,255,.35)" />
-            <span className="cat-label">{t('Folders')}</span>
-            <ChevronRight size={20} color="#fff" />
-          </button>
-        </div>
-      </section>
-
-      <ShelfSection title={t('My Notebooks')} to="/notebooks" items={notebooks} onMore={setMenu} empty={t('No notebooks yet')} />
-      <ShelfSection title={t('My Books')} to="/books" items={books} onMore={setMenu} empty={t('Write your first book')} emptyTo="/create?template=storybook" />
-      {favorites && favorites.length > 0 && <ShelfSection title={t('Favorites')} to="/c/favorites" items={favorites} onMore={setMenu} icon={<Heart size={18} />} />}
-
       <div className="home-foot">
         <Sparkles size={16} /> {stats ? t('{p} pages · {w} words written', { p: stats.pages, w: stats.words }) : ''}
       </div>
 
-      <Fab />
+      <Fab label={t('Create new')} />
       <NotebookActions notebook={menu} onClose={() => setMenu(null)} />
+      <NoteActions note={noteMenu} onClose={() => setNoteMenu(null)} />
     </div>
   );
 }
 
-function ShelfSection({ title, to, items, onMore, empty, emptyTo = '/create', icon }: { title: string; to: string; items?: Notebook[]; onMore: (n: Notebook) => void; empty?: string; emptyTo?: string; icon?: React.ReactNode }) {
+function RecentPage({ item, onOpen }: { item: { page: import('../types').Page; notebook: Notebook }; onOpen: () => void }) {
+  const L = pageLayout(item.notebook, item.page);
+  return (
+    <button className="recent-page" onClick={onOpen}>
+      <ScaledPage width={120} pageW={L.w} pageH={L.h}>
+        <PageView notebook={item.notebook} page={item.page} />
+      </ScaledPage>
+      <div className="recent-page-info">
+        <div className="bold ellipsis small">{item.notebook.title}</div>
+        <div className="xs muted">
+          {t('Page {n}', { n: item.page.order + 1 })} · {timeAgo(item.page.updatedAt)}
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function ShelfSection({ title, to, items, onMore, empty, emptyTo, dot }: { title: string; to: string; items?: Notebook[]; onMore: (n: Notebook) => void; empty: string; emptyTo: string; dot: string }) {
   if (!items) return null;
-  if (items.length === 0 && !empty) return null;
   return (
     <section className="section">
       <div className="section-head">
         <h2 className="row" style={{ gap: 8 }}>
-          {icon}
+          <span className="sec-dot" style={{ background: dot }} />
           {title}
         </h2>
         {items.length > 0 && (

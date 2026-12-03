@@ -754,7 +754,6 @@
 }
 .shelf-mode .grid-cards.bookshelf {
   row-gap: 30px;
-  background-image: linear-gradient(transparent calc(100% - 10px), rgba(196, 154, 97, 0.35) calc(100% - 10px));
 }
 
 /* ---------- create / designer ---------- */

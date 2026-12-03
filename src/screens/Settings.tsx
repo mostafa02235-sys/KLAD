@@ -16,7 +16,7 @@ import { pickFile } from '../lib/assets';
 import { formatBytes } from '../lib/format';
 import type { Settings as S } from '../types';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 
 function Group({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (

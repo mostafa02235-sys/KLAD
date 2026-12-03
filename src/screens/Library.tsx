@@ -2,7 +2,10 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDownUp, ArrowLeft, ChevronRight, Folder as FolderIcon, FolderPlus, LayoutGrid, List, MoreVertical, Pencil, Search, Trash2, FolderInput } from 'lucide-react';
 import { useApp } from '../store/app';
-import { useAllTags, useFolders, useNotebooks, type LibraryFilter } from '../db/hooks';
+import { useAllTags, useFolders, useNotebooks, useNotes, type LibraryFilter } from '../db/hooks';
+import { NoteCard } from '../components/NoteCard';
+import { NoteActions } from './Notes';
+import type { Note } from '../types';
 import { NotebookCard } from '../components/NotebookCard';
 import { FolderTree, NotebookActions } from '../components/NotebookActions';
 import { EmptyState, Segmented, Sheet, Swatches, confirmDialog, promptDialog } from '../components/ui';
@@ -171,7 +174,7 @@ export function Library({ kind }: { kind: 'notebook' | 'book' }) {
           mood={chip === 'all' ? 'wow' : 'sleepy'}
           action={
             chip === 'all' && (
-              <button className="btn btn-coral" onClick={() => nav(`/create?template=${kind === 'book' ? 'storybook' : 'lined'}${folderId ? `&folder=${folderId}` : ''}`)}>
+              <button className="btn btn-coral" onClick={() => nav(kind === 'book' ? '/create-book' : `/create?template=lined${folderId ? `&folder=${folderId}` : ''}`)}>
                 {kind === 'book' ? t('Create a book') : t('Create a notebook')}
               </button>
             )
@@ -191,7 +194,7 @@ export function Library({ kind }: { kind: 'notebook' | 'book' }) {
         </div>
       )}
 
-      <Fab to={`/create?template=${kind === 'book' ? 'storybook' : 'lined'}${folderId ? `&folder=${folderId}` : ''}`} label={kind === 'book' ? t('New book') : t('New')} />
+      {kind === 'book' ? <Fab to="/create-book" label={t('New book')} /> : <Fab folder={folderId} label={t('Create new')} />}
       <NotebookActions notebook={menu} onClose={() => setMenu(null)} />
       <FolderMenu folder={folderMenu} folders={folders} onClose={() => setFolderMenu(null)} />
     </div>
@@ -286,6 +289,10 @@ export function Collection() {
   const col = COLLECTIONS[key] ?? (key.startsWith('tag-') ? { title: `#${key.slice(4)}`, filter: { tag: key.slice(4) } } : COLLECTIONS.favorites);
   const items = useNotebooks(col.filter, col.sort ?? settings.librarySort);
   const [menu, setMenu] = useState<Notebook | null>(null);
+  const [noteMenu, setNoteMenu] = useState<Note | null>(null);
+  const withNotes = key === 'favorites' || key === 'trash';
+  const notes = useNotes(key === 'trash' ? { trashed: true } : { favorites: true });
+  const shownNotes = withNotes ? (notes ?? []) : [];
   return (
     <div className="screen" data-testid={`collection-${key}`}>
       <div className="topbar">
@@ -308,8 +315,15 @@ export function Collection() {
         )}
       </div>
       {key === 'trash' && <p className="small muted" style={{ marginBottom: 16 }}>{t('Items in the trash are deleted after 30 days.')}</p>}
+      {shownNotes.length > 0 && (
+        <div className="note-grid" style={{ marginBottom: 22 }}>
+          {shownNotes.map((n) => (
+            <NoteCard key={n.id} note={n} onMore={setNoteMenu} />
+          ))}
+        </div>
+      )}
       {items && items.length === 0 ? (
-        <EmptyState title={t('Nothing here')} mood="sleepy" />
+        shownNotes.length === 0 && <EmptyState title={t('Nothing here')} mood="sleepy" />
       ) : settings.libraryView === 'grid' ? (
         <div className="grid-cards">
           {items?.map((n) => (
@@ -324,6 +338,7 @@ export function Collection() {
         </div>
       )}
       <NotebookActions notebook={menu} onClose={() => setMenu(null)} />
+      <NoteActions note={noteMenu} onClose={() => setNoteMenu(null)} />
     </div>
   );
 }

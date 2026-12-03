@@ -2,6 +2,7 @@ import { memo, type CSSProperties } from 'react';
 import { mascotSvg } from '../brand/mascotSvg';
 import { fontCss } from '../design/library';
 import { useAssetUrl } from '../lib/assets';
+import { BookFront } from './BookCover';
 import type { CoverDesign, CoverPattern, CoverSticker, NotebookKind } from '../types';
 
 const svg = (s: string) => `url("data:image/svg+xml;utf8,${encodeURIComponent(s)}")`;
@@ -42,7 +43,7 @@ const STICKERS: Record<Exclude<CoverSticker, 'mascot' | 'none'>, string> = {
   crown: '<path d="M10 76 L16 28 L36 50 L50 18 L64 50 L84 28 L90 76Z" fill="#FFD23F" stroke="#1D2140" stroke-width="4" stroke-linejoin="round"/><rect x="10" y="74" width="80" height="12" rx="4" fill="#FF9A3D" stroke="#1D2140" stroke-width="4"/><circle cx="50" cy="56" r="5" fill="#FF6B8A"/>',
 };
 
-export function StickerSvg({ sticker, size }: { sticker: CoverSticker; size: number }) {
+export function StickerSvg({ sticker, size }: { sticker: CoverSticker; size: number | string }) {
   if (sticker === 'none') return null;
   const html = sticker === 'mascot' ? mascotSvg({ id: 'cv', shadow: false }) : `<svg viewBox="0 0 100 100" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">${STICKERS[sticker]}</svg>`;
   return <span className="cover-sticker" style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: html }} />;
@@ -58,7 +59,16 @@ export interface CoverArtProps {
   style?: CSSProperties;
 }
 
-export const CoverArt = memo(function CoverArt({ cover, title, author, kind, width, className = '', style }: CoverArtProps) {
+export const CoverArt = memo(function CoverArt(props: CoverArtProps) {
+  if (props.kind === 'book') {
+    const { cover, title, author, width, className, style } = props;
+    const h = typeof style?.height === 'number' ? style.height : undefined;
+    return <BookFront cover={cover} book={{ title, author }} width={width} height={h} className={className} style={style} />;
+  }
+  return <NotebookCover {...props} />;
+});
+
+function NotebookCover({ cover, title, author, kind, width, className = '', style }: CoverArtProps) {
   const img = useAssetUrl(cover.imageAssetId);
   const h = Math.round(width * 1.36);
   const fs = width / 10;
@@ -107,4 +117,4 @@ export const CoverArt = memo(function CoverArt({ cover, title, author, kind, wid
       <div className="cover-gloss" />
     </div>
   );
-});
+}

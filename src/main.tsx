@@ -38,6 +38,9 @@ import './styles/page.css';
 import './styles/screens.css';
 import './styles/editor.css';
 import './styles/reader.css';
+import './styles/notes.css';
+import './styles/studio.css';
+import './styles/bookdesign.css';
 
 import App from './App';
 

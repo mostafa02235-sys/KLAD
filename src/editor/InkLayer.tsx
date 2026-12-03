@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, Trash2, Check } from 'lucide-react';
+import { Copy, Trash2, Check, BringToFront, SendToBack } from 'lucide-react';
 import { uid } from '../db/repo';
 import { hitTest, inkToSvgMarkup, itemBounds, itemInLasso, PEN_MAP, shapeSvg, snapAngle, strokePath, translateItem } from './ink';
 import type { InkItem, InkShape, InkStroke, PenStyle, PlacedImage, ShapeKind } from '../types';
@@ -38,7 +38,23 @@ type Action =
   | { kind: 'lasso'; pts: [number, number][] }
   | { kind: 'move'; x: number; y: number; items: InkItem[]; images: PlacedImage[] }
   | { kind: 'resize'; id: string; x: number; y: number; orig: PlacedImage }
+  | { kind: 'rotate'; id: string }
   | null;
+
+/** Page point → image-local point (undoing the image's rotation around its centre). */
+function toLocal(im: PlacedImage, x: number, y: number): [number, number] {
+  const r = ((im.rotation ?? 0) * Math.PI) / 180;
+  if (!r) return [x, y];
+  const cx = im.x + im.w / 2;
+  const cy = im.y + im.h / 2;
+  const dx = x - cx;
+  const dy = y - cy;
+  return [cx + dx * Math.cos(-r) - dy * Math.sin(-r), cy + dx * Math.sin(-r) + dy * Math.cos(-r)];
+}
+const inside = (im: PlacedImage, x: number, y: number) => {
+  const [lx, ly] = toLocal(im, x, y);
+  return lx >= im.x && lx <= im.x + im.w && ly >= im.y && ly <= im.y + im.h;
+};
 
 const Committed = memo(function Committed({ items }: { items: InkItem[] }) {
   const markup = useMemo(() => inkToSvgMarkup(items), [items]);
@@ -132,11 +148,20 @@ export function InkLayer({ w, h, active, items, images, tool, penOnly, selectIma
       action.current = { kind: 'shape', shape: { id: uid(), type: 'shape', shape: tool.shape, color: tool.color, size: Math.max(2, tool.size), fill: tool.fillShape && tool.shape !== 'line' && tool.shape !== 'arrow' ? `${tool.color}33` : undefined, x1: x, y1: y, x2: x, y2: y } };
     } else if (tl === 'select') {
       const k = pxScale();
-      // resize handle of selected image
-      if (image && Math.hypot(x - (image.x + image.w), y - (image.y + image.h)) < 28 * k) {
-        onBegin();
-        action.current = { kind: 'resize', id: image.id, x, y, orig: image };
-        return;
+      if (image) {
+        const [lx, ly] = toLocal(image, x, y);
+        // rotate handle above the top edge
+        if (Math.hypot(lx - (image.x + image.w / 2), ly - (image.y - 36 * k)) < 24 * k) {
+          onBegin();
+          action.current = { kind: 'rotate', id: image.id };
+          return;
+        }
+        // resize handle in the bottom-right corner
+        if (Math.hypot(lx - (image.x + image.w), ly - (image.y + image.h)) < 28 * k) {
+          onBegin();
+          action.current = { kind: 'resize', id: image.id, x: lx, y: ly, orig: image };
+          return;
+        }
       }
       const inSel = selBounds && x >= selBounds.x && x <= selBounds.x + selBounds.w && y >= selBounds.y && y <= selBounds.y + selBounds.h;
       if (inSel) {
@@ -144,7 +169,8 @@ export function InkLayer({ w, h, active, items, images, tool, penOnly, selectIma
         action.current = { kind: 'move', x, y, items: latest.current.items, images: latest.current.images };
         return;
       }
-      const hitImg = [...images].reverse().find((im) => x >= im.x && x <= im.x + im.w && y >= im.y && y <= im.y + im.h);
+      // stickers are drawn above photos, so test them first; within a layer the last item is on top
+      const hitImg = [...images.filter((i) => i.kind === 'sticker').reverse(), ...images.filter((i) => i.kind !== 'sticker').reverse()].find((im) => inside(im, x, y));
       if (hitImg) {
         setSelImg(hitImg.id);
         setSel(new Set());
@@ -205,12 +231,27 @@ export function InkLayer({ w, h, active, items, images, tool, penOnly, selectIma
         a.images.map((im) => (im.id === selImg ? { ...im, x: im.x + dx, y: im.y + dy } : im)),
       );
     } else if (a.kind === 'resize') {
-      const [x] = toPage(e);
+      const [x] = toLocal(a.orig, ...toPage(e));
       const ratio = a.orig.h / a.orig.w;
-      const nw = Math.max(40, a.orig.w + (x - a.x));
+      const nw = Math.max(30, a.orig.w + (x - a.x));
+      const nh = nw * ratio;
+      // grow around the centre so rotated items stay in place
+      const cx = a.orig.x + a.orig.w / 2;
+      const cy = a.orig.y + a.orig.h / 2;
       onChange(
         latest.current.items,
-        latest.current.images.map((im) => (im.id === a.id ? { ...im, w: nw, h: nw * ratio } : im)),
+        latest.current.images.map((im) => (im.id === a.id ? { ...im, w: nw, h: nh, x: cx - nw / 2, y: cy - nh / 2 } : im)),
+      );
+    } else if (a.kind === 'rotate') {
+      const [x, y] = toPage(e);
+      const im = latest.current.images.find((i) => i.id === a.id);
+      if (!im) return;
+      let deg = (Math.atan2(y - (im.y + im.h / 2), x - (im.x + im.w / 2)) * 180) / Math.PI + 90;
+      deg = ((deg + 540) % 360) - 180;
+      for (const snap of [-180, -90, 0, 90, 180]) if (Math.abs(deg - snap) < 5) deg = snap;
+      onChange(
+        latest.current.items,
+        latest.current.images.map((i) => (i.id === a.id ? { ...i, rotation: Math.round(deg) } : i)),
       );
     }
   };
@@ -294,7 +335,15 @@ export function InkLayer({ w, h, active, items, images, tool, penOnly, selectIma
   const selectionActions = (box: { x: number; y: number; w: number; h: number }, kind: 'ink' | 'image') => {
     const k = pxScale();
     return (
-      <div className="sel-actions" style={{ left: box.x + box.w / 2, top: Math.max(0, box.y), transform: `translate(-50%, calc(-100% - 8px)) scale(${k})`, transformOrigin: '50% 100%' }} onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className="sel-actions"
+        style={
+          kind === 'image'
+            ? { left: box.x + box.w / 2, top: Math.min(h - 50 * k, box.y), transform: `translate(-50%, 0) scale(${k})`, transformOrigin: '50% 0' }
+            : { left: box.x + box.w / 2, top: Math.max(0, box.y), transform: `translate(-50%, calc(-100% - 8px)) scale(${k})`, transformOrigin: '50% 100%' }
+        }
+        onPointerDown={(e) => e.stopPropagation()}
+      >
         <button
           onClick={() => {
             onBegin();
@@ -325,6 +374,30 @@ export function InkLayer({ w, h, active, items, images, tool, penOnly, selectIma
         >
           <Trash2 size={16} />
         </button>
+        {kind === 'image' && image && (
+          <>
+            <button
+              onClick={() => {
+                onBegin();
+                onChange(items, [...images.filter((i) => i.id !== image.id), image]);
+              }}
+              aria-label={t('Bring to front')}
+              title={t('Bring to front')}
+            >
+              <BringToFront size={16} />
+            </button>
+            <button
+              onClick={() => {
+                onBegin();
+                onChange(items, [image, ...images.filter((i) => i.id !== image.id)]);
+              }}
+              aria-label={t('Send to back')}
+              title={t('Send to back')}
+            >
+              <SendToBack size={16} />
+            </button>
+          </>
+        )}
         <button
           onClick={() => {
             setSel(new Set());
@@ -359,15 +432,17 @@ export function InkLayer({ w, h, active, items, images, tool, penOnly, selectIma
         {lasso && lasso.length > 1 && <path d={`M${lasso.map((p) => p.join(' ')).join(' L')}`} className="lasso" style={{ strokeWidth: 2 * k }} />}
         {selBounds && <rect x={selBounds.x} y={selBounds.y} width={selBounds.w} height={selBounds.h} className="sel-box" rx={8} style={{ strokeWidth: 2 * k }} />}
         {image && (
-          <>
+          <g transform={`rotate(${image.rotation ?? 0} ${image.x + image.w / 2} ${image.y + image.h / 2})`}>
             <rect x={image.x} y={image.y} width={image.w} height={image.h} className="sel-box" style={{ strokeWidth: 2 * k }} />
-            <circle cx={image.x + image.w} cy={image.y + image.h} r={11 * k} className="sel-handle" style={{ strokeWidth: 2.5 * k }} />
-          </>
+            <line x1={image.x + image.w / 2} y1={image.y} x2={image.x + image.w / 2} y2={image.y - 36 * k} className="sel-box" style={{ strokeWidth: 2 * k }} />
+            <circle cx={image.x + image.w / 2} cy={image.y - 36 * k} r={11 * k} className="sel-handle rot" style={{ strokeWidth: 2.5 * k }} data-testid="rotate-handle" />
+            <circle cx={image.x + image.w} cy={image.y + image.h} r={11 * k} className="sel-handle" style={{ strokeWidth: 2.5 * k }} data-testid="resize-handle" />
+          </g>
         )}
         {active && tool.tool === 'eraser' && eraserAt && <circle cx={eraserAt[0]} cy={eraserAt[1]} r={Math.max(8, tool.size * 2.5)} className="eraser-cursor" style={{ strokeWidth: 1.5 * k }} />}
       </svg>
       {active && selBounds && !moving && selectionActions(selBounds, 'ink')}
-      {active && image && !moving && selectionActions(image, 'image')}
+      {active && image && !moving && selectionActions({ ...image, y: image.y + image.h + 22 * k, h: 0 }, 'image')}
     </div>
   );
 }

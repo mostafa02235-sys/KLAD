@@ -186,7 +186,9 @@
 .theme-minimal .chapter-start > p:first-of-type::first-letter,
 .theme-journal .chapter-start > p:first-of-type::first-letter,
 .theme-children .chapter-start > p:first-of-type::first-letter,
-.theme-vintage .chapter-start > p:first-of-type::first-letter {
+.theme-vintage .chapter-start > p:first-of-type::first-letter,
+.theme-academic .chapter-start > p:first-of-type::first-letter,
+.theme-romance .chapter-start > p:first-of-type::first-letter {
   float: none;
   font-size: inherit;
   line-height: inherit;
@@ -242,4 +244,16 @@
   position: relative;
   overflow: hidden;
   flex: none;
+}
+.page-image {
+  pointer-events: none;
+  transform-origin: center center;
+}
+.page-sticker {
+  border-radius: 0;
+  overflow: visible;
+  z-index: 2;
+}
+.page-sticker img {
+  object-fit: contain;
 }

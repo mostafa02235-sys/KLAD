@@ -38,7 +38,7 @@ const SPACINGS: { v: string | null; label: string }[] = [
   { v: '2.5', label: '2.5' },
 ];
 
-function TB({ on, label, onClick, children, disabled }: { on?: boolean; label: string; onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
+export function TB({ on, label, onClick, children, disabled }: { on?: boolean; label: string; onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
   return (
     <button
       type="button"
@@ -58,7 +58,7 @@ function TB({ on, label, onClick, children, disabled }: { on?: boolean; label: s
   );
 }
 
-export function TextToolbar({ editor }: { editor: Editor }) {
+export function TextToolbar({ editor, extras }: { editor: Editor; extras?: React.ReactNode }) {
   const [panel, setPanel] = useState<Panel>(null);
   const s = useEditorState({
     editor,
@@ -248,6 +248,8 @@ export function TextToolbar({ editor }: { editor: Editor }) {
         <TB label={t('Clear formatting')} onClick={() => c().unsetAllMarks().clearNodes().run()}>
           <RemoveFormatting size={19} />
         </TB>
+        {extras && <span className="tb-sep" />}
+        {extras}
       </div>
     </div>
   );

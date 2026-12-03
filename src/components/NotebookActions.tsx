@@ -77,8 +77,8 @@ export function NotebookActions({ notebook: n, onClose }: { notebook: Notebook |
                 <PenLine size={20} /> {t('Open')}
               </button>
             )}
-            <button className="menu-item" onClick={() => go(`/customize/${n.id}`)}>
-              <Palette size={20} /> {t('Customize cover & paper')}
+            <button className="menu-item" onClick={() => go(n.kind === 'book' ? `/design-book/${n.id}` : `/customize/${n.id}`)} data-testid="customize-item">
+              <Palette size={20} /> {n.kind === 'book' ? t('Book design (cover & pages)') : t('Customize cover & paper')}
             </button>
             <button className="menu-item" onClick={() => go(`/pages/${n.id}`)}>
               <LayoutGrid size={20} /> {t('Pages overview')}

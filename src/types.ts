@@ -31,7 +31,40 @@ export type PaperType =
 
 export type PageSizeId = 'a4' | 'a5' | 'letter' | 'square' | 'phone';
 
-export type BookThemeId = 'classic' | 'modern' | 'fantasy' | 'minimal' | 'vintage' | 'journal' | 'children';
+export type BookThemeId =
+  | 'classic'
+  | 'modern'
+  | 'fantasy'
+  | 'minimal'
+  | 'vintage'
+  | 'journal'
+  | 'children'
+  | 'mystery'
+  | 'adventure'
+  | 'romance'
+  | 'academic';
+
+export type BookCategory = 'classic' | 'modern' | 'fantasy' | 'mystery' | 'adventure' | 'romance' | 'minimal' | 'vintage' | 'academic' | 'journal' | 'children';
+
+export type CoverLayout = 'classic' | 'centered' | 'top' | 'bottom' | 'band' | 'split' | 'frame';
+export type CoverBorder = 'none' | 'thin' | 'double' | 'ornate' | 'corners' | 'inset';
+export type CoverOrnament = 'none' | 'flourish' | 'stars' | 'laurel' | 'diamond' | 'leaves' | 'rule' | 'hearts' | 'crest';
+export type CoverIllustration =
+  | 'none'
+  | 'key'
+  | 'castle'
+  | 'mountains'
+  | 'moonforest'
+  | 'magnifier'
+  | 'compass'
+  | 'rose'
+  | 'feather'
+  | 'books'
+  | 'balloon'
+  | 'whale'
+  | 'ship'
+  | 'atom';
+export type SpineStyle = 'plain' | 'bands' | 'gilded' | 'stripe';
 
 export interface BackgroundRef {
   /** 'none' means use the paper's own base colour */
@@ -54,9 +87,31 @@ export interface CoverDesign {
   color2: string;
   pattern: CoverPattern;
   sticker: CoverSticker;
+  /** full-bleed background image */
   imageAssetId?: ID;
   textColor: string;
   font: string;
+  /* ---- book design system (all optional for backward compatibility) ---- */
+  subtitle?: string;
+  gradient?: 'linear' | 'radial' | 'none';
+  gradientAngle?: number;
+  layout?: CoverLayout;
+  textAlign?: 'left' | 'center' | 'right';
+  titleScale?: number;
+  authorFont?: string;
+  accent?: string;
+  border?: CoverBorder;
+  ornament?: CoverOrnament;
+  illustration?: CoverIllustration;
+  /** framed picture on the front cover */
+  photoAssetId?: ID;
+  photoShape?: 'rect' | 'circle' | 'arch';
+  backText?: string;
+  backColor?: string;
+  spineColor?: string;
+  spineStyle?: SpineStyle;
+  /** custom sticker placed on the cover */
+  stickerId?: ID;
 }
 
 export interface Notebook {
@@ -72,6 +127,8 @@ export interface Notebook {
   /** body font for pages */
   font: string;
   theme?: BookThemeId;
+  /** book design category chosen in the book wizard */
+  category?: BookCategory;
   folderId: ID | null;
   tags: string[];
   favorite: boolean;
@@ -118,6 +175,10 @@ export interface PlacedImage {
   y: number;
   w: number;
   h: number;
+  /** stickers keep transparency and sit above the text */
+  kind?: 'image' | 'sticker';
+  /** degrees */
+  rotation?: number;
 }
 
 export type InkItem = InkStroke | InkShape;
@@ -161,7 +222,7 @@ export interface Asset {
   mime: string;
   createdAt: number;
   /** what the asset is used for — helps storage management */
-  usage: 'cover' | 'background' | 'image' | 'avatar';
+  usage: 'cover' | 'background' | 'image' | 'avatar' | 'sticker' | 'note';
 }
 
 export interface KV {
@@ -197,4 +258,39 @@ export interface Settings {
   appLock: boolean;
   autoFlow: boolean;
   penOnly: boolean;
+}
+
+/** A simple, document-style note (not a paper notebook). */
+export interface Note {
+  id: ID;
+  title: string;
+  html: string;
+  text: string;
+  tags: string[];
+  favorite: boolean;
+  pinned: boolean;
+  color: string;
+  archived: boolean;
+  trashedAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Sticker {
+  id: ID;
+  name: string;
+  assetId: ID;
+  collectionId: ID | null;
+  w: number;
+  h: number;
+  source: 'image' | 'draw' | 'text' | 'emoji' | 'shape' | 'label' | 'art';
+  createdAt: number;
+}
+
+export interface StickerCollection {
+  id: ID;
+  name: string;
+  color: string;
+  emoji: string;
+  createdAt: number;
 }

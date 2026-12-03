@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Sparkles } from 'lucide-react';
 import { CoverArt } from '../components/CoverArt';
 import { PageView, ScaledPage, pageLayout } from '../components/PageView';
@@ -56,7 +56,15 @@ function Preview({ draft }: { draft: Draft }) {
   );
 }
 
+/** Books have their own guided wizard; notebooks use the designer below. */
 export function Create() {
+  const [params] = useSearchParams();
+  const tpl = params.get('template') as TemplateId | null;
+  if (tpl && TEMPLATE_MAP[tpl]?.kind === 'book') return <Navigate to="/create-book" replace />;
+  return <CreateNotebook />;
+}
+
+function CreateNotebook() {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const settings = useApp((s) => s.settings);
@@ -77,6 +85,10 @@ export function Create() {
 
   const pick = (id: TemplateId) => {
     tap();
+    if (TEMPLATE_MAP[id].kind === 'book') {
+      nav('/create-book');
+      return;
+    }
     setTemplate(id);
     setDraft((d) => ({ ...draftFromTemplate(id, defaults), title: d.title, author: d.author, description: d.description }));
     setPages(TEMPLATE_MAP[id].pages);
@@ -157,6 +169,7 @@ export function Customize() {
   useEffect(() => {
     if (nb && !draft) setDraft({ kind: nb.kind, title: nb.title, author: nb.author ?? '', description: nb.description ?? '', cover: nb.cover, paper: nb.paper, pageSize: nb.pageSize, font: nb.font, theme: nb.theme });
   }, [nb, draft]);
+  if (nb && nb.kind === 'book') return <Navigate to={`/design-book/${nb.id}`} replace />;
   if (nb === undefined || !draft) return <div className="screen no-nav" />;
   const save = async () => {
     await updateNotebook(nb.id, { ...draft, title: draft.title.trim() || nb.title });
